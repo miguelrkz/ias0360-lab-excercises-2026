@@ -1,0 +1,28 @@
+{
+    "architecture": "mobilenet",
+    "display_name": "MobileNet-MCU",
+    "quantized": false,
+    "data_type": "float32",
+    "parameters": 1922,
+    "input_shape": [
+        28,
+        28,
+        1
+    ],
+    "num_classes": 10,
+    "hyperparameters": {
+        "optimizer": "adam",
+        "learning_rate": 0.001,
+        "epochs": 10,
+        "batch_size": 64
+    },
+    "metrics": {
+        "test_accuracy": 91.41,
+        "test_loss": 0.2676,
+        "training_time_sec": 50.25
+    },
+    "model_name": "mobilenet",
+    "model_size_bytes": 12160,
+    "model_size_kb": 11.88,
+    "exported_timestamp": "2026-11-15 23:20:33"
+}

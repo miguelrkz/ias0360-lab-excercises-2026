@@ -1,0 +1,27 @@
+{
+    "architecture": "baseline_elu",
+    "description": "Lecture 08 slide 56: Flatten -> Dense(80, ELU) -> Dense(60, ELU) -> Dense(10, Softmax)",
+    "quantized": true,
+    "data_type": "int8",
+    "parameters": 68270,
+    "input_shape": [
+        28,
+        28
+    ],
+    "num_classes": 10,
+    "hyperparameters": {
+        "optimizer": "adam",
+        "learning_rate": 0.001,
+        "epochs": 10,
+        "batch_size": 64
+    },
+    "metrics": {
+        "float_test_accuracy": 97.58,
+        "quantized_test_accuracy": 97.3,
+        "training_time_sec": 24.82
+    },
+    "model_name": "baseline_quantized",
+    "model_size_bytes": 75984,
+    "model_size_kb": 74.2,
+    "exported_timestamp": "2026-11-15 21:49:19"
+}

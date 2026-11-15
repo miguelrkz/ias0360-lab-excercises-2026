@@ -1,0 +1,27 @@
+{
+    "architecture": "baseline_elu",
+    "description": "Lecture 08 slide 56: Flatten -> Dense(80, ELU) -> Dense(60, ELU) -> Dense(10, Softmax)",
+    "quantized": false,
+    "data_type": "float32",
+    "parameters": 68270,
+    "input_shape": [
+        28,
+        28
+    ],
+    "num_classes": 10,
+    "hyperparameters": {
+        "optimizer": "adam",
+        "learning_rate": 0.001,
+        "epochs": 10,
+        "batch_size": 64
+    },
+    "metrics": {
+        "test_accuracy": 97.58,
+        "test_loss": 0.0844,
+        "training_time_sec": 24.82
+    },
+    "model_name": "baseline",
+    "model_size_bytes": 275668,
+    "model_size_kb": 269.21,
+    "exported_timestamp": "2026-11-15 21:49:18"
+}

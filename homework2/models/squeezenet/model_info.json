@@ -1,0 +1,28 @@
+{
+    "architecture": "squeezenet",
+    "display_name": "SqueezeNet-MCU",
+    "quantized": false,
+    "data_type": "float32",
+    "parameters": 3862,
+    "input_shape": [
+        28,
+        28,
+        1
+    ],
+    "num_classes": 10,
+    "hyperparameters": {
+        "optimizer": "adam",
+        "learning_rate": 0.001,
+        "epochs": 10,
+        "batch_size": 64
+    },
+    "metrics": {
+        "test_accuracy": 85.92,
+        "test_loss": 0.4034,
+        "training_time_sec": 41.33
+    },
+    "model_name": "squeezenet",
+    "model_size_bytes": 21040,
+    "model_size_kb": 20.55,
+    "exported_timestamp": "2026-11-15 23:21:20"
+}
