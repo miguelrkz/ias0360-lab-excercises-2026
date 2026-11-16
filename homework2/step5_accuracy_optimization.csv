@@ -1,4 +1,4 @@
-Optimizations / optimization method,inference average speed*,memory size** (parameters + model),validation accuracy,your own data accuracy (10 digits/5 gestures)
+Optimizations / optimization method,inference average speed,memory size,validation accuracy,synthetic data (10 digits)
 Initial model (Epochs = 10; learning rate = 0.001; batch size = 64),1.63 ms,"68,270 params (270.2 KB)",97.21%,100% (10/10)
 Number of epochs = 10; learning rate = 0.05; batch size = 64,1.68 ms,"68,270 params (270.2 KB)",89.22%,70% (7/10)
 Number of epochs = 10; learning rate = 0.005; batch size = 64,1.72 ms,"68,270 params (270.2 KB)",96.39%,90% (9/10)

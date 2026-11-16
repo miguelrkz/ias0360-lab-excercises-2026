@@ -436,10 +436,10 @@ def main():
 
     headers = [
         "Optimizations / optimization method",
-        "inference average speed*",
-        "memory size** (parameters + model)",
+        "inference average speed",
+        "memory size",
         "validation accuracy",
-        "your own data accuracy (10 digits/5 gestures)"
+        "synthetic data (10 digits)"
     ]
 
     # Markdown Table Header
@@ -463,8 +463,6 @@ def main():
 
     md_table = "\n".join(md_lines)
     print(md_table)
-    print("\n* your own data (10 digits) total prediction time divided by 10")
-    print("** model.summary()")
     print("=" * 105)
 
     # Save to CSV

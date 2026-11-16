@@ -265,10 +265,10 @@ def main():
 
     headers = [
         "Optimizations / optimization method",
-        "inference average speed*",
-        "memory size** (parameters + model)",
+        "inference average speed",
+        "memory size",
         "validation accuracy",
-        "your own data accuracy (10 digits/5 gestures)"
+        "synthetic data (10 digits)"
     ]
 
     # Markdown Table
@@ -281,8 +281,6 @@ def main():
 
     md_table = "\n".join(md_lines)
     print(md_table)
-    print("\n* your own data (10 digits) total prediction time divided by 10")
-    print("** model.summary()")
     print("=" * 115)
 
     # 5. Save Table to CSV
@@ -303,9 +301,7 @@ def main():
     md_file = "models_comparison.md"
     with open(md_file, "w") as f:
         f.write("# Models Comparison Table (Float32 & INT8 Quantized)\n\n")
-        f.write(md_table)
-        f.write("\n\n\\* your own data (10 digits) total prediction time divided by 10  \n")
-        f.write("\\*\\* model.summary()\n")
+        f.write(md_table + "\n")
 
     print(f"\nFinal comparison table successfully exported to:")
     print(f"  - CSV:      {csv_file}")

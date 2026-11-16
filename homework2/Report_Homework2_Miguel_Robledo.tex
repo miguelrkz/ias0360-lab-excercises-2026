@@ -22,7 +22,7 @@ UNI-ID: 262762IV \quad $|$ \quad Email: miguro@taltech.ee}
 \maketitle
 
 \begin{abstract}
-This report presents the implementation, optimization, and on-device deployment of an embedded handwritten digit recognition system for the Raspberry Pi Pico 2 W (RP2350 microcontroller). The system integrates a Waveshare 3.5'' Touch LCD ($320 \times 480$), an interactive $280 \times 280$ touchscreen drawing canvas, a $10 \times 10$ spatial downsampling pipeline to standard $28 \times 28$ MNIST format, and real-time on-device inference using TensorFlow Lite for Microcontrollers (TFLM). Both unquantized Float32 and full integer INT8 quantized models were evaluated directly on the embedded hardware. Repeated physical executions demonstrated that INT8 post-training quantization reduces average inference latency from $15.3$~ms (unquantized Float32) to $8.9$~ms (INT8 quantized)—achieving an experimental $1.71\times$ speedup and a $72.4\%$ reduction in model storage footprint (from $270.2$~KB down to $74.2$~KB) with no loss in accuracy. A systematic hyperparameter optimization sweep across 10 configurations improved the baseline validation accuracy to $97.58\%$ ($100\%$ on synthetic touchscreen digits). Finally, two lightweight convolutional topologies—MobileNet-MCU ($1,922$ parameters, $9.8$~KB) and SqueezeNet-MCU ($3,862$ parameters, $12.7$~KB)—were trained and evaluated, demonstrating the trade-offs between dense Multilayer Perceptrons and parameter-efficient convolutional neural networks on microcontrollers.
+This report presents the implementation, optimization, and on-device deployment of an embedded handwritten digit recognition system for the Raspberry Pi Pico 2 W (RP2350 microcontroller). The setup pairs a Waveshare 3.5'' Touch LCD ($320 \times 480$), an interactive $280 \times 280$ touchscreen canvas, a $10 \times 10$ spatial downsampling pipeline to standard $28 \times 28$ MNIST format, and on-device inference using TensorFlow Lite for Microcontrollers (TFLM). We evaluate both Float32 and full integer INT8 quantized models on the embedded hardware. Repeated physical executions demonstrate that INT8 post-training quantization reduces average inference latency from $15.3$~ms (unquantized Float32) to $8.9$~ms (INT8 quantized). This yields a $1.71\times$ execution speedup and reduces model storage from $270.2$~KB to $74.2$~KB ($72.4\%$ reduction) without loss in accuracy. A sweep across 10 training configurations improves validation accuracy to $97.58\%$ ($100\%$ on synthetic touchscreen digits). Two convolutional topologies, MobileNet-MCU ($1,922$ parameters, $9.8$~KB INT8) and SqueezeNet-MCU ($3,862$ parameters, $12.7$~KB INT8), demonstrate the trade-offs between dense Multilayer Perceptrons and parameter-efficient convolutional networks on microcontrollers.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -30,14 +30,14 @@ TinyML, Raspberry Pi Pico 2, RP2350, MNIST, Handwritten Digit Recognition, Model
 \end{IEEEkeywords}
 
 \section{Introduction}
-Deploying Deep Neural Networks directly on ultra-low-power microcontrollers (TinyML) enables intelligent edge perception without reliance on cloud infrastructure, reducing transmission latency, conserving battery power, and protecting user privacy. However, microcontrollers present extreme resource constraints: typical devices offer sub-megabyte SRAM and constrained clock frequencies. The Raspberry Pi Pico 2 W, powered by the RP2350 microcontroller (dual-core Arm Cortex-M33 @ 150~MHz with 520~KB SRAM and 4~MB external QSPI flash), represents an ideal platform for exploring the practical boundaries of embedded machine learning.
+Deploying Deep Neural Networks on ultra-low-power microcontrollers (TinyML) enables edge perception without reliance on cloud infrastructure, reducing transmission latency, conserving battery power, and protecting user privacy. Microcontrollers present strict resource constraints: typical devices offer sub-megabyte SRAM and constrained clock frequencies. The Raspberry Pi Pico 2 W features an RP2350 microcontroller with two Arm Cortex-M33 cores at $150$~MHz, $520$~KB SRAM, and $4$~MB external QSPI flash.
 
-The objective of this project is to implement an end-to-end interactive handwritten digit recognition pipeline for the MNIST dataset on the Raspberry Pi Pico 2 W, structured into the following key milestones:
+This project implements interactive handwritten digit recognition for MNIST on the Pico 2 W in four stages:
 \begin{enumerate}
-    \item \textbf{Baseline Model \& Quantization (Steps 1--4):} Train a baseline dense Multilayer Perceptron (MLP) on MNIST, convert to TensorFlow Lite FlatBuffer, perform full integer INT8 Post-Training Quantization (PTQ), export C++ byte arrays, and deploy to firmware.
-    \item \textbf{On-Device Touchscreen Inference:} Implement an interactive drawing interface on a Waveshare 3.5'' LCD, capturing user handwriting, downsampling to $28 \times 28$, and executing real-time TFLM inference.
-    \item \textbf{Accuracy Optimization Sweep (Step 5):} Systematically explore hyperparameter configurations on the baseline architecture ($68,270$ parameters) and export the best model.
-    \item \textbf{Architectural Exploration (Step 6):} Design, train, and benchmark two parameter-efficient architectures—MobileNet-MCU and SqueezeNet-MCU—and evaluate trade-offs in inference latency, flash size, and accuracy.
+    \item \textbf{Baseline Model and Quantization (Steps 1--4):} Train a baseline dense Multilayer Perceptron (MLP) on MNIST, convert to TensorFlow Lite FlatBuffer, perform full integer INT8 Post-Training Quantization (PTQ), export C++ byte arrays, and deploy to firmware.
+    \item \textbf{On-Device Touchscreen Inference:} Implement an interactive drawing interface on a Waveshare 3.5'' LCD, capture stylus input, downsample to $28 \times 28$, and run on-device TFLM inference.
+    \item \textbf{Accuracy Optimization Sweep (Step 5):} Evaluate 10 hyperparameter configurations on the baseline architecture ($68,270$ parameters) and export the best model.
+    \item \textbf{Architectural Exploration (Step 6):} Train and benchmark two convolutional architectures, MobileNet-MCU and SqueezeNet-MCU, measuring inference latency, flash size, and accuracy.
 \end{enumerate}
 
 \begin{figure}[t]
@@ -46,7 +46,7 @@ The objective of this project is to implement an end-to-end interactive handwrit
     \hfill
     \includegraphics[width=0.48\columnwidth, height=4.2cm]{baseline_quantized.jpeg}
     \vspace{-2mm}
-    \caption{On-device handwritten digit classification on Raspberry Pi Pico 2 W with Waveshare 3.5'' Touch LCD: (a) Float32 baseline model requiring $15.27$~ms latency ($98.6\%$ confidence); (b) INT8 quantized model achieving $8.95$~ms latency ($99.2\%$ confidence), demonstrating a $1.71\times$ on-device speedup via integer quantization.}
+    \caption{(a) Float32 baseline model requiring $15.27$~ms latency ($98.6\%$ confidence); (b) INT8 quantized model achieving $8.95$~ms latency ($99.2\%$ confidence), demonstrating a $1.71\times$ on-device speedup via integer quantization.}
     \label{fig:hardware_screen}
     \vspace{-2mm}
 \end{figure}
@@ -58,7 +58,7 @@ The objective of this project is to implement an end-to-end interactive handwrit
 \resizebox{\textwidth}{!}{
 \begin{tabular}{@{}lcccc@{}}
 \toprule
-\textbf{Optimizations / optimization method} & \textbf{inference average speed*} & \textbf{memory size** (parameters + model)} & \textbf{validation accuracy} & \textbf{your own data accuracy (10 digits)} \\
+\textbf{Optimizations / optimization method} & \textbf{inference average speed} & \textbf{memory size} & \textbf{validation accuracy} & \textbf{synthetic data (10 digits)} \\
 \midrule
 Initial model (Epochs = 10; learning rate = 0.001; batch size = 64) & 1.63 ms & 68,270 params (270.2 KB) & 97.21\% & 100\% (10/10) \\
 Number of epochs = 10; learning rate = 0.05; batch size = 64 & 1.68 ms & 68,270 params (270.2 KB) & 89.22\% & 70\% (7/10) \\
@@ -73,20 +73,15 @@ Optimizer = Adam (LR = 0.0008); epochs = 15; batch size = 32 & 1.68 ms & 68,270 
 \bottomrule
 \end{tabular}
 }
-\vspace{1mm}
-\begin{flushleft}
-\scriptsize
-* your own data (10 digits) total prediction time divided by 10 (Python Keras reference pipeline) \quad\quad ** model.summary()
-\end{flushleft}
 
-\vspace{2mm}
+\vspace{3mm}
 
 \caption{Comprehensive Comparison of All Evaluated Models (Float32 \& INT8 Quantized)}
 \label{tab:all_models}
 \resizebox{\textwidth}{!}{
 \begin{tabular}{@{}lcccc@{}}
 \toprule
-\textbf{Optimizations / optimization method} & \textbf{inference average speed*} & \textbf{memory size** (parameters + model)} & \textbf{validation accuracy} & \textbf{your own data accuracy (10 digits)} \\
+\textbf{Optimizations / optimization method} & \textbf{inference average speed} & \textbf{memory size} & \textbf{validation accuracy} & \textbf{synthetic data (10 digits)} \\
 \midrule
 Initial model (Baseline MLP Float32) & 0.006 ms & 68,270 params (269.2 KB) & 97.58\% & 100\% (10/10) \\
 Initial model (Baseline MLP INT8 Quantized) & 0.002 ms & 68,270 params (74.2 KB) & 97.47\% & 100\% (10/10) \\
@@ -99,97 +94,91 @@ SqueezeNet-MCU (INT8 Quantized) & 0.011 ms & 3,862 params (12.7 KB) & 85.96\% & 
 \bottomrule
 \end{tabular}
 }
-\vspace{1mm}
-\begin{flushleft}
-\scriptsize
-* your own data (10 digits) total prediction time divided by 10 (TensorFlow Lite C++ benchmark runtime) \quad\quad ** model.summary()
-\end{flushleft}
 \end{table*}
 
 \section{System Architecture and Implementation}
 
 \subsection{Hardware and Display Pipeline}
-The embedded setup consists of a Raspberry Pi Pico 2 W seated on a Waveshare 3.5'' Resistive Touch LCD Shield ($320 \times 480$ resolution). Communication with the ILI9486 display controller occurs over SPI0 at a sustained clock rate of $32$~MHz. Resistive touch coordinates are acquired from the XPT2046 touch controller via SPI.
+The embedded setup mounts a Raspberry Pi Pico 2 W onto a Waveshare 3.5'' Resistive Touch LCD Shield ($320 \times 480$ resolution).  
 
-The display interface is divided into three functional viewports:
+The display interface provides three functional regions:
 \begin{itemize}
-    \item \textbf{Left Control Panel ($x: 10..90$):} Houses the touch-sensitive \texttt{[PREDICT]} button (blue) and \texttt{[CLEAR]} button (red).
-    \item \textbf{Center Drawing Canvas ($x: 100..380, y: 20..300$):} A square $280 \times 280$ pixel interactive canvas where the user draws digits with a stylus or finger.
+    \item \textbf{Left Control Panel ($x: 10..90$):} Contains the touch-sensitive \texttt{[PREDICT]} button (blue) and \texttt{[CLEAR]} button (red).
+    \item \textbf{Center Drawing Canvas ($x: 100..380, y: 20..300$):} A square $280 \times 280$ pixel canvas where the user draws digits with a stylus.
     \item \textbf{Right Telemetry Panel ($x: 388..478$):} Displays the classification outcome, softmax confidence percentage, and measured hardware latency in milliseconds.
 \end{itemize}
 
 \subsection{Spatial Downsampling and Image Normalization}
-The user's stroke input on the $280 \times 280$ canvas must be adapted to the $28 \times 28$ input format of the neural network. To ensure numerical stability and preserve line continuity, spatial reduction is performed via a $10 \times 10$ block box-averaging filter:
+The neural network expects $28 \times 28$ pixel inputs, while the display canvas measures $280 \times 280$ pixels. A $10 \times 10$ block box-averaging filter downsamples the canvas:
 \begin{equation}
 P(r, c) = \frac{1}{100} \sum_{i=0}^{9} \sum_{j=0}^{9} I(10r + i, 10c + j)
 \end{equation}
-where $I(x, y) \in \{0, 1\}$ represents the high-resolution canvas state ($1$ for drawn foreground, $0$ for white background). Because MNIST samples feature white digits against a black background with pixel intensities in $[0.0, 1.0]$, the averaged block $P(r, c)$ is inverted and mapped directly to the model's expected input format:
+where $I(x, y) \in \{0, 1\}$ represents the high-resolution canvas state ($1$ for drawn foreground, $0$ for white background). The input pipeline inverts the averaged block $P(r, c)$ to match MNIST formatting (white strokes on dark background) and normalizes pixel values to $[0.0, 1.0]$:
 \begin{equation}
 X_{\text{norm}}(r, c) = \frac{P(r, c) \cdot 255.0}{255.0} \in [0.0, 1.0]
 \end{equation}
-For INT8 quantized execution, the input tensor is quantized according to the input quantization scale $S_{\text{in}}$ and zero-point $Z_{\text{in}}$:
+For INT8 quantized execution, the input tensor is quantized with input scale $S_{\text{in}}$ and zero-point $Z_{\text{in}}$:
 \begin{equation}
 q_{\text{in}}(r, c) = \text{round}\left(\frac{X_{\text{norm}}(r, c)}{S_{\text{in}}}\right) + Z_{\text{in}}
 \end{equation}
 
 \subsection{Quantization Methodology}
-Post-Training Quantization (PTQ) was applied using TensorFlow Lite's representative dataset generator. By passing 300 calibration samples from the MNIST training set, the converter determines the dynamic ranges $[V_{\min}, V_{\max}]$ for all intermediate activation tensors and weight kernels. All floating-point operations are converted into signed 8-bit integer arithmetic with fixed-point scale multipliers and integer bit-shifts, completely eliminating floating-point emulation overhead on the microcontroller.
+We apply Post-Training Quantization (PTQ) using TensorFlow Lite with 300 calibration images from the MNIST training set. The converter calculates dynamic ranges $[V_{\min}, V_{\max}]$ for all intermediate activation tensors and weight kernels. Integer arithmetic with fixed-point multipliers and bit-shifts replaces all floating-point math, eliminating software floating-point emulation on the microcontroller.
 
 \section{On-Device Hardware Measurements}
 
 \subsection{Inference Latency: Float32 vs. INT8 Quantization}
-To evaluate the true hardware impact of quantization on the RP2350 microcontroller, both the unquantized Float32 baseline model and the full INT8 quantized model were flashed to the Pico 2 W. Multiple consecutive inference passes were executed for drawn digits on the touch screen.
+We flashed both the Float32 and INT8 baseline models to the Pico 2 W to measure real execution latency. Multiple consecutive inference passes recorded recognition times for drawn digits on the touch screen.
 
-As illustrated in Fig.~\ref{fig:hardware_screen}:
+Fig.~\ref{fig:hardware_screen} shows the recorded screen captures:
 \begin{itemize}
     \item \textbf{Float32 Unquantized Baseline:} Measured execution latency was $\mathbf{15.27}$~\textbf{ms} (average $\approx 15.3$~ms) with $98.6\%$ prediction confidence for digit `3'.
     \item \textbf{INT8 Quantized Baseline:} Measured execution latency dropped to $\mathbf{8.95}$~\textbf{ms} (average $\approx 8.9$~ms) with $99.2\%$ prediction confidence for digit `3'.
 \end{itemize}
 
-This comparison confirms an experimental $\mathbf{1.71\times}$ \textbf{speedup} ($41.4\%$ runtime reduction) directly on the physical processor, accompanied by a $\mathbf{3.63\times}$ \textbf{reduction in model binary size} (from $270.2$~KB for Float32 down to $74.2$~KB for INT8).
+These runs demonstrate a $\mathbf{1.71\times}$ \textbf{speedup} ($41.8\%$ runtime reduction) on the RP2350 processor and a $\mathbf{3.64\times}$ \textbf{reduction in model size} (from $270.2$~KB to $74.2$~KB).
 
 \subsection{Architectural Rationale for Cortex-M33 Acceleration}
-The observed acceleration stems from three microarchitectural characteristics of the RP2350 Arm Cortex-M33:
+Three architectural factors explain the acceleration on the RP2350 Arm Cortex-M33:
 \begin{enumerate}
-    \item \textbf{Memory Bandwidth \& Bus Contention:} With weights compressed by $4\times$, fetching filter parameters across the AHB bus from external QSPI flash into the processor cache requires significantly fewer bus cycles.
+    \item \textbf{Memory Bandwidth and Bus Contention:} With weights compressed $4\times$, fetching filter parameters across the AHB bus from external QSPI flash into the processor cache requires fewer bus cycles.
     \item \textbf{Single-Cycle 8-bit SIMD Arithmetic:} The Armv8-M DSP extension implements hardware instructions (e.g., \texttt{SMLAD}, dual 16-bit multiply-accumulate) that process packed integer operands in a single clock cycle.
-    \item \textbf{SRAM Working Footprint:} The required TFLM tensor arena size is reduced from over $200$~KB down to $120$~KB, leaving ample headroom within the 520~KB SRAM for display buffers and OS stack.
+    \item \textbf{SRAM Working Footprint:} The required TFLM tensor arena drops from over $200$~KB to $120$~KB, leaving headroom within the 520~KB SRAM for display buffers and OS stack.
 \end{enumerate}
 
 \section{Experimental Results and Model Optimization}
 
 \subsection{Step 5: Baseline Accuracy Optimization Sweep}
-To maximize classification performance on the baseline topology (Dense(80, ELU) $\rightarrow$ Dense(60, ELU) $\rightarrow$ Dense(10, Softmax), totaling $68,270$ parameters), a systematic hyperparameter sweep across 10 distinct training configurations was executed. Because the hardware deployment requires real-world verification without physical SD logging of digits, a reproducible synthetic dataset of 10 touchscreen digit CSV files ($28 \times 28$, uint8 $0..255$) was generated mimicking touch canvas drawing strokes.
+We evaluated 10 hyperparameter configurations on the baseline topology (Dense(80, ELU) $\rightarrow$ Dense(60, ELU) $\rightarrow$ Dense(10, Softmax), totaling $68,270$ parameters). We generated 10 synthetic digit CSV files ($28 \times 28$ uint8 values from 0 to 255) mimicking touch canvas strokes for repeatable evaluation.
 
-Table~\ref{tab:step5_optimization} presents the comparison across all 10 configurations. Configuration~8 (RMSprop with $\eta=0.0007, \rho=0.9$, 15 epochs, batch size 64) achieved the highest validation accuracy of $\mathbf{97.58\%}$ alongside $\mathbf{100\%}$ ($10/10$) accuracy on the synthetic touchscreen digit test set. This winning model was packaged and stored in \texttt{models/baseline\_optimized} and \texttt{models/baseline\_optimized\_quantized}.
+Table~\ref{tab:step5_optimization} presents the comparison across all 10 configurations. Configuration~8 (RMSprop with $\eta=0.0007, \rho=0.9$, 15 epochs, batch size 64) achieved the highest validation accuracy of $\mathbf{97.58\%}$ alongside $\mathbf{100\%}$ ($10/10$) accuracy on the synthetic touchscreen digit test set. This winning model was stored in \texttt{models/baseline\_optimized} and \texttt{models/baseline\_optimized\_quantized}.
 
 \subsection{Step 6: TinyML Architectural Exploration}
-To explore memory efficiency beyond Multilayer Perceptrons, two specialized convolutional neural network topologies were implemented:
+To evaluate memory efficiency beyond Multilayer Perceptrons, we implemented two convolutional neural network topologies:
 \begin{itemize}
-    \item \textbf{MobileNet-MCU:} Replaces standard convolutions with Depthwise Separable Convolutions ($3 \times 3$ depthwise followed by $1 \times 1$ pointwise conv), followed by Global Average Pooling (GAP) and a 10-way dense output. It requires only $\mathbf{1,922}$ parameters, yielding an INT8 binary of just $\mathbf{9.8}$~\textbf{KB} ($86.8\%$ smaller than the quantized baseline MLP).
+    \item \textbf{MobileNet-MCU:} Replaces standard convolutions with Depthwise Separable Convolutions ($3 \times 3$ depthwise followed by $1 \times 1$ pointwise conv), followed by Global Average Pooling (GAP) and a 10-way dense output. It requires $\mathbf{1,922}$ parameters, yielding an INT8 binary of $\mathbf{9.8}$~\textbf{KB} ($86.8\%$ smaller than the quantized baseline MLP).
     \item \textbf{SqueezeNet-MCU:} Implements Fire Modules composed of a $1 \times 1$ squeeze convolution feeding parallel $1 \times 1$ and $3 \times 3$ expand convolutions. With $\mathbf{3,862}$ parameters and an INT8 model size of $\mathbf{12.7}$~\textbf{KB}, it achieves $85.96\%$ validation accuracy.
 \end{itemize}
 
-Table~\ref{tab:all_models} reports the complete benchmark across all 8 models evaluated on the entire 10,000-sample MNIST test set. While the convolutional models achieve dramatic parameter and storage compression ($11.9$~KB and $20.5$~KB vs. $270.2$~KB), the dense baseline MLP maintains superior inference throughput and accuracy on $28 \times 28$ grayscale digits due to the absence of sliding-window memory access overhead.
+Table~\ref{tab:all_models} reports the complete benchmark across all 8 models evaluated on the entire 10,000-sample MNIST test set. The convolutional models reduce parameter count and storage ($9.8$~KB and $12.7$~KB versus $74.2$~KB), but the baseline dense MLP achieves higher validation accuracy ($97.58\%$ versus $90.22\%$ and $85.96\%$) and faster execution on $28 \times 28$ grayscale inputs due to the absence of sliding-window memory access overhead.
 
 \section{Discussion and Issues Encountered}
 
-\subsection{Practical Issues and Solutions}
-Several hardware and software challenges were encountered:
+\subsection{Issues Encountered}
+Two hardware defects affected testing:
 \begin{enumerate}
-    \item \textbf{Resistive Touch Screen Calibration:} Raw coordinates from the XPT2046 controller are non-linear and inverted relative to LCD pixel coordinates. Applying linear interpolation clamping and mapping prevented out-of-bounds drawing artifacts on the canvas perimeter.
-    \item \textbf{SPI Bus Contention:} The Waveshare display shield routes the touch controller and LCD over shared SPI lines with distinct chip-selects. Ensuring proper SPI bus isolation and CS line assertion prevented visual display glitches during continuous touch tracking.
-    \item \textbf{TFLM Memory Arena Sizing:} Allocating an undersized tensor arena caused silent initialization failures. Configuring a 120~KB arena in internal SRAM provided sufficient headroom for intermediate activations across all model variants.
+    \item \textbf{SD Card Data Persistence:} The SD card interface failed to save captured digit data. The root cause remains unconfirmed and requires future investigation.
+    \item \textbf{Touchscreen Visual Artifacts:} The display panel generated spurious visual artifacts during stylus input, indicating a hardware fault in the resistive shield.
 \end{enumerate}
 
 \subsection{What Could Be Done Differently?}
 \begin{itemize}
-    \item \textbf{Bounding-Box Centering:} Real-world user strokes frequently vary in position and scale. Implementing an on-device bounding-box center-of-mass alignment step prior to $10 \times 10$ pooling would match MNIST centering and enhance recognition robustness.
-    \item \textbf{Data Augmentation:} Training models with random affine transformations (rotation $\pm 10^\circ$, scaling, shear) would bridge the distribution gap between synthetic touch strokes and standardized scanned digits.
+    \item \textbf{Bounding-Box Centering:} User strokes vary in position and scale. An on-device bounding-box center-of-mass alignment step before $10 \times 10$ pooling would match MNIST centering and improve recognition robustness.
+    \item \textbf{Data Augmentation:} Training models with affine transformations (rotation $\pm 10^\circ$, scaling, shear) would bridge the distribution gap between synthetic touch strokes and standardized scanned digits.
 \end{itemize}
 
 \section{Conclusion}
-This work successfully demonstrated an interactive, on-device handwritten digit classification system on the Raspberry Pi Pico 2 W. Physical on-device measurements proved that INT8 post-training quantization accelerates inference from $15.3$~ms to $8.9$~ms ($1.71\times$ speedup) while shrinking storage footprint by $72.4\%$. Hyperparameter optimization yielded a peak validation accuracy of $97.58\%$, and architectural comparisons demonstrated that MobileNet-MCU and SqueezeNet-MCU offer extreme parameter compression down to under $10$~KB for memory-constrained TinyML microcontrollers.
+This project deployed an interactive handwritten digit classifier on the Raspberry Pi Pico 2 W. On-device tests show that INT8 quantization accelerates inference from $15.3$~ms to $8.9$~ms ($1.71\times$ speedup) and reduces model footprint by $72.4\%$. Hyperparameter optimization achieved $97.58\%$ validation accuracy, and benchmarks of MobileNet-MCU and SqueezeNet-MCU confirmed that convolutional networks reduce model size below $13$~KB for resource-constrained microcontrollers.
 
 \begin{thebibliography}{00}
 \footnotesize

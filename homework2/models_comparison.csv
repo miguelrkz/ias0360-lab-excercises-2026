@@ -1,4 +1,4 @@
-Optimizations / optimization method,inference average speed*,memory size** (parameters + model),validation accuracy,your own data accuracy (10 digits/5 gestures)
+Optimizations / optimization method,inference average speed,memory size,validation accuracy,synthetic data (10 digits)
 Initial model (Baseline MLP Float32),0.006 ms,"68,270 params (269.2 KB)",97.58%,100% (10/10)
 Initial model (Baseline MLP INT8 Quantized),0.002 ms,"68,270 params (74.2 KB)",97.47%,100% (10/10)
 Best Accuracy Optimized (Baseline MLP Float32),0.006 ms,"68,270 params (270.2 KB)",97.58%,100% (10/10)
