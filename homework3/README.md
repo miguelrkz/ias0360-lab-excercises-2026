@@ -18,7 +18,7 @@ This project implements a dual-application edge + cloud machine learning pipelin
   - Matching the 4-digit code `"2627"` (`262762IV`) in order (or triggering `[DEMO]`) stops `Core 1` and invokes `jump_to_image(0x140000)` to boot Sub-application 2.
 - **Sub-Application 2 — SD-Buffered Cloud OCR (`letter_recognition.cpp`, `0x10140000`):**
   - `Core 1` captures handwritten words on a 360x120 canvas and downsamples 2x2 (`255/240` scaling) to a 180x60 grayscale buffer (`10,800` bytes).
-  - `Core 0` muxes shared `GP5` between `TP_IRQ` and `PIO1` SDIO `CLK`, writes/reads `0:/letter_ocr_data.bin` via FatFs, and streams chunked HTTP POST requests over CYW43 Wi-Fi (`"watchdogs"` hotspot) to `/api/v1/ocr_chunked` on the local `MLES_server_app` FastAPI + Tesseract service.
+  - `Core 0` muxes shared `GP17` between `TP_IRQ` and `PIO1` SDIO `CLK`, writes/reads `0:/letter_ocr_data.bin` via FatFs, and streams chunked HTTP POST requests over CYW43 Wi-Fi (`"watchdogs"` hotspot) to `/api/v1/ocr_chunked` on the local `MLES_server_app` FastAPI + Tesseract service.
   - Across 59 runs (`256`, `512`, `1024`, `2048` B chunks × `0`, `50`, `100` ms sleep), zero packet drops occurred; `2048 B / 0 ms` achieved `826.09 ms` average total latency (`12.77 KiB/s`). Pressing `MENU -> LOGOUT` tears down Wi-Fi and `Core 1` and jumps back to `0x10000000`.
 - **Bare-Metal Context Switching (`lib/context/context.c`):**
   - Disables interrupts (`cpsid i`), resets `USBCTRL`, `PIO0`, `PIO1`, and `DMA`, disables `SysTick`, clears Cortex-M33 NVIC IRQs, zeroes `MSPLIM` and `CONTROL`, rewrites `SCB->VTOR`, loads target `MSP` (`vt[0]`), and jumps to `ResetHandler` (`vt[1]`).
